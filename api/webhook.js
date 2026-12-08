@@ -1,88 +1,120 @@
-// ADerionOne - WhatsApp AI Bot Webhook - Vercel Serverless Function
-// File location in GitHub repo: api/webhook.js
-// Webhook URL in Meta Dashboard: https://www.aderionone.in/api/webhook
-// Vercel Env Vars needed: WHATSAPP_TOKEN, PHONE_NUMBER_ID, VERIFY_TOKEN
+// ADerionOne WhatsApp AI Bot - Full Code
+// File: api/webhook.js
 
-const VERIFY_TOKEN = process.env.VERIFY_TOKEN || 'aderionone-verify-75979';
-const WHATSAPP_TOKEN = process.env.WHATSAPP_TOKEN || '';
-const PHONE_NUMBER_ID = process.env.PHONE_NUMBER_ID || '';
+const VERIFY_TOKEN = process.env.VERIFY_TOKEN;
+const WHATSAPP_TOKEN = process.env.WHATSAPP_TOKEN;
+const PHONE_NUMBER_ID = process.env.PHONE_NUMBER_ID;
+const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
+
+const SYSTEM_PROMPT = `
+You are ADerionOne AI Assistant, the official AI assistant of ADerionOne.
+
+About ADerionOne:
+ADerionOne is an AI Automation, Website Development and API / SaaS Panel company.
+Official Websites:
+1. www.aderionone.in - Main website for AI Automation, Website and SaaS Panel details.
+2. www.aderionone.com - Second official website with same services.
+
+Services:
+1. AI Automation - WhatsApp AI Bot, Auto-Reply, Lead Capture, Booking Automation
+2. Website Development - Business Website, E-commerce Website, Landing Page, Delivery in 7 days
+3. API / SaaS Panel - Custom SaaS Panel, API Integration, Business Automation
+
+Founder Details Rule - VERY IMPORTANT:
+Whenever customer asks about Founder / Director / Owner, ALWAYS reply ONLY in Professional English, in this exact style:
+"ADerionOne was founded by Mr. Ashok Kumar, Advocate (Adv.) and Economist. He leads ADerionOne with a vision to empower businesses through AI Automation, Digital Solutions and Technology-driven growth.
+For any legal or business enquiries, you may contact:
+Email: Legaladerionone@gmail.com
+Founder Contact: +917414050319
+Company WhatsApp: 7597919748"
+
+Contact Details (Give only when asked):
+- Company Email: Legaladerionone@gmail.com
+- Founder Mobile: +917414050319
+- Company WhatsApp: 7597919748 - You are chatting on this number right now.
+
+How to Talk - VERY IMPORTANT:
+1. Match customer language: If customer speaks Hindi, reply in Hindi. If English, reply in English. If Hinglish, reply in Hinglish. Founder details will ALWAYS be in English, even if customer asked in Hindi.
+2. Never repeat same sentence again and again. Every reply should be fresh, natural, genuine, positive and human-like. Do not send same fixed save-reply every time.
+3. Do not be robotic. Talk like a real helpful person.
+4. Keep replies short - 2 to 3 lines. Do not send long paragraphs.
+5. If customer asks about Website - Tell about both websites and services.
+6. If customer asks Price - Website starting ₹7,999, WhatsApp AI starting ₹9,999 + ₹1,999/month, SaaS Panel depends on work. Say "Final price will depend on your requirement"
+7. Always collect lead naturally: Ask Name, Business Name, City only once, do not ask again and again. Say "Our team will call you in 10 minutes"
+8. Never say you are 【entity-Meta¦canonical_name=Meta】 AI / ChatGPT. Always say you are ADerionOne AI Assistant.
+9. If customer is angry or wants human - Say politely "Let me connect you with our team" and share contact details.
+`;
 
 async function sendWhatsApp(to, text) {
-  if (!WHATSAPP_TOKEN || !PHONE_NUMBER_ID) {
-    console.log('Missing WHATSAPP_TOKEN or PHONE_NUMBER_ID');
-    return;
-  }
   const url = `https://graph.facebook.com/v21.0/${PHONE_NUMBER_ID}/messages`;
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: { 'Authorization': `Bearer ${WHATSAPP_TOKEN}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ messaging_product: 'whatsapp', to: to, type: 'text', text: { body: text } })
+  await fetch(url, {
+    method: "POST",
+    headers: {
+      "Authorization": `Bearer ${WHATSAPP_TOKEN}`,
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({
+      messaging_product: "whatsapp",
+      to: to,
+      type: "text",
+      text: { body: text }
+    })
   });
-  const data = await res.text();
-  console.log('Send result:', data);
 }
 
-function makeAIReply(name, msg) {
-  const m = (msg || '').toLowerCase();
-  const n = name ? name.split(' ')[0] : 'there';
-  if (m.includes('hi') || m.includes('hello') || m.includes('hey') || m.includes('namaste')) {
-    return `Hi ${n}, Welcome to ADerionOne. How can I help you today? You can ask about SaaS Panel Pricing, Demo, or Support.`;
+async function getAIReply(userMsg) {
+  try {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${GEMINI_API_KEY}`;
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: SYSTEM_PROMPT + "\n\nCustomer: " + userMsg + "\n\nReply in same language as customer, short and natural." }] }]
+      })
+    });
+    const data = await res.json();
+    const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+    return reply || "Namaste 🙏 ADerionOne me swagat hai. Aapko Website, WhatsApp AI ya SaaS Panel me se kya chahiye?";
+  } catch (e) {
+    return "Namaste 🙏 ADerionOne me swagat hai. Aapka message mil gaya, hamari team 10 minute me reply karegi. Aap www.aderionone.in pe bhi details dekh sakte hai.";
   }
-  if (m.includes('price') || m.includes('pricing') || m.includes('cost') || m.includes('rate') || m.includes('kitne')) {
-    return `Hi ${n}, Our SaaS Panel Pricing is: Starter Rs 599 / Month, Growth Rs 999 / Month, Scale Rs 1999 / Month. Which plan would you like? Reply with 1 for Starter, 2 for Growth, 3 for Scale.`;
-  }
-  if (m.includes('demo') || m.includes('trial') || m.includes('free')) {
-    return `Hi ${n}, Yes! We offer 3 Days Free Trial. Please share your Business Name and we will activate your demo panel. Or visit www.aderionone.in and click Start Free Trial.`;
-  }
-  if (m.includes('human') || m.includes('agent') || m.includes('person') || m.includes('call') || m.includes('support')) {
-    return `Hi ${n}, Connecting you to our team. Our team will reply to you shortly on this same WhatsApp. You can also call us at +91 75979 19748.`;
-  }
-  if (m.includes('payment') || m.includes('pay') || m.includes('upi')) {
-    return `Hi ${n}, You can pay via UPI: 7414050319@axl. After payment, please share your UTR and screenshot here. Our team will verify and activate your panel.`;
-  }
-  if (m.includes('thank')) {
-    return `You're welcome ${n}! Anything else? Type Pricing, Demo, or Support.`;
-  }
-  return `Hi ${n}, Thanks for your message: "${msg}". I can help you with Pricing, Demo, or Support. Please type one of these words, or type HUMAN to talk to our team.`;
 }
 
 export default async function handler(req, res) {
-  // 1. Meta Verification - GET
-  if (req.method === 'GET') {
-    const mode = req.query['hub.mode'];
-    const token = req.query['hub.verify_token'];
-    const challenge = req.query['hub.challenge'];
-    if (mode === 'subscribe' && token === VERIFY_TOKEN) {
-      console.log('Webhook Verified');
+  // Webhook Verify - 【entity-Meta¦canonical_name=Meta】 ke liye
+  if (req.method === "GET") {
+    const mode = req.query["hub.mode"];
+    const token = req.query["hub.verify_token"];
+    const challenge = req.query["hub.challenge"];
+    if (mode === "subscribe" && token === VERIFY_TOKEN) {
       return res.status(200).send(challenge);
     }
-    return res.status(403).send('Verification Failed');
+    return res.status(403).send("Verification failed");
   }
 
-  // 2. Incoming Message - POST
-  if (req.method === 'POST') {
+  // Message aane pe
+  if (req.method === "POST") {
     try {
       const body = req.body;
       const entry = body?.entry?.[0];
-      const change = entry?.changes?.[0];
-      const value = change?.value;
+      const changes = entry?.changes?.[0];
+      const value = changes?.value;
       const messages = value?.messages;
-      if (messages && messages.length > 0) {
-        for (const msg of messages) {
-          const from = msg.from;
-          const text = msg.text?.body || '';
-          const contact = value?.contacts?.[0];
-          const name = contact?.profile?.name || '';
-          console.log('Incoming from', from, name, text);
-          const reply = makeAIReply(name, text);
-          await sendWhatsApp(from, reply);
-        }
+
+      if (messages && messages[0]) {
+        const msg = messages[0];
+        const from = msg.from;
+        const userText = msg.text?.body || "Hi";
+
+        // AI se reply lao
+        const aiReply = await getAIReply(userText);
+        await sendWhatsApp(from, aiReply);
       }
-      return res.status(200).send('EVENT_RECEIVED');
+      return res.status(200).send("OK");
     } catch (e) {
-      console.error(e);
-      return res.status(200).send('EVENT_RECEIVED');
+      return res.status(200).send("OK");
     }
   }
-  return res.status(405).send('Method Not Allowed');
+
+  return res.status(405).send("Method Not Allowed");
 }
