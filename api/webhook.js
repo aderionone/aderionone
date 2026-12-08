@@ -74,7 +74,10 @@ async function getAIReply(userMsg) {
     });
     const data = await res.json();
     const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-    return reply || "Namaste 🙏 ADerionOne me swagat hai. Aapko Website, WhatsApp AI ya SaaS Panel me se kya chahiye?";
+    return reply || if (!reply) {
+  console.log("GEMINI ERROR:", JSON.stringify(data));
+  return "AI Error: " + JSON.stringify(data).slice(0, 200);
+}
   } catch (e) {
     return "Namaste 🙏 ADerionOne me swagat hai. Aapka message mil gaya, hamari team 10 minute me reply karegi. Aap www.aderionone.in pe bhi details dekh sakte hai.";
   }
